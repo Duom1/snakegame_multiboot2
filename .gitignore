@@ -2,3 +2,5 @@ isodir/
 *.o
 *.iso
 *.bin
+tmp
+.cache/

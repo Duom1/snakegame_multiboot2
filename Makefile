@@ -4,7 +4,17 @@ CC = gcc
 AS = as
 LD = ld
 
-CFLAGS = -m32 -ffreestanding -O2 -Wall -Wextra -fno-pie -fno-stack-protector
+CFLAGS = -m32\
+				 -march=i386\
+				 -ffreestanding\
+				 -O2\
+				 -Wall\
+				 -Wextra\
+				 -fno-pie\
+				 -fno-stack-protector\
+				 -Wall\
+				 -Wextra\
+				 -mgeneral-regs-only
 ASFLAGS = --32
 LDFLAGS = -m elf_i386 -nostdlib -T linker.ld
 
@@ -32,7 +42,7 @@ $(ISO): $(KERNEL)
 	grub-mkrescue -o $(ISO) isodir
 
 run: $(ISO)
-	qemu-system-i386 -cdrom $(ISO) -serial stdio
+	qemu-system-i386 -cdrom $(ISO) -serial stdio -d int,cpu_reset -no-reboot
 
 clean:
 	rm -f *.o $(KERNEL)

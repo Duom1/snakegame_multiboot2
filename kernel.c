@@ -1,6 +1,13 @@
 /* kernel.c - Kernel with serial output and VGA graphics */
 
+#include <stdbool.h>
 #include <stdint.h>
+
+typedef struct vec2
+{
+  int32_t x;
+  int32_t y;
+} Vector2;
 
 #define PORT 0x3f8 /* COM1 */
 #define VGA_WIDTH 320
@@ -21,11 +28,11 @@ inb(unsigned short port)
   return ret;
 }
 
-static inline void
-io_wait(void)
-{
-  outb(0x80, 0);
-}
+// static inline void
+// io_wait(void)
+// {
+//   outb(0x80, 0);
+// }
 
 /* Serial port functions */
 void
@@ -295,32 +302,171 @@ clear_screen(unsigned char color)
 }
 
 void
+place_food(Vector2* pos,
+           Vector2 blocks __attribute__((unused)),
+           Vector2* segms __attribute__((unused)),
+           int score __attribute__((unused)))
+{
+  // TODO: get randomness
+  // *pos = (Vector2){ GetRandomValue(0, blocks.x - 1),
+  //                   GetRandomValue(0, blocks.y - 1) };
+  *pos = (Vector2){ 3, 3 };
+  // for (int i = 0; i <= score; ++i) {
+  //   if (segms[i].x == pos->x && segms[i].y == pos->y) {
+  //     place_food(pos, blocks, segms, score);
+  //   }
+  // }
+}
+
+bool
+out_of_bounds(Vector2 head, Vector2 bounds)
+{
+  if ((head.x == -1.0) || (head.y == -1.0) || (head.x == bounds.x) ||
+      (head.y == bounds.y)) {
+    return true;
+  }
+  return false;
+}
+
+bool
+self_collision_check(Vector2* segms, int score)
+{
+  for (int i = 1; i <= score; ++i) {
+    if ((segms[i].x == segms[0].x) && (segms[i].y == segms[0].y)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void
+update_snake(Vector2* segms, Vector2 head, int score)
+{
+  for (int i = score; i >= 0; --i) {
+    segms[i] = segms[i - 1];
+  }
+  segms[0] = head;
+}
+
+void
+draw_blocks(Vector2* segms, int score, Vector2 cube_size, Vector2 food_pos)
+{
+  for (int i = 0; i <= score; ++i) {
+    Vector2 cube_pos =
+      (Vector2){ segms[i].x * cube_size.x, segms[i].y * cube_size.y };
+    // DrawRectangleV(cube_pos, cube_size, GREEN);
+    draw_rect(cube_pos.x, cube_pos.y, cube_size.x, cube_size.y, 0x0A);
+  }
+  draw_rect(food_pos.x * cube_size.x,
+            food_pos.y * cube_size.y,
+            cube_size.x,
+            cube_size.y,
+            0x0C);
+  // DrawRectangleV(Vector2Multiply(food_pos, cube_size), cube_size, RED);
+}
+
+// void
+// get_input(Vector2* dir, Vector2* coming, bool* paused)
+// {
+//   if (IsKeyPressed(KEY_ESCAPE)) {
+//     *paused = !*paused;
+//   } else if (IsKeyDown(KEY_W) && coming->y != 1) {
+//     *dir = (Vector2){ 0, -1 };
+//   } else if (IsKeyDown(KEY_A) && coming->x != 1) {
+//     *dir = (Vector2){ -1, 0 };
+//   } else if (IsKeyDown(KEY_S) && coming->y != -1) {
+//     *dir = (Vector2){ 0, 1 };
+//   } else if (IsKeyDown(KEY_D) && coming->x != -1) {
+//     *dir = (Vector2){ 1, 0 };
+//   }
+// }
+
+// void game_over(int score) {
+//   char str_score[32];
+//   sprintf(str_score, "score: %i", score);
+//   for (int i = 0; i < 100; ++i) {
+//     BeginDrawing();
+//     ClearBackground(BLACK);
+//     DrawText("GAME OVER!", 10, 10, 120, RED);
+//     DrawText(str_score, 10, 140, 120, RED);
+//     EndDrawing();
+//   }
+// }
+
+void
 kernel_main(void)
 {
   init_serial();
-  write_string("Hello World - Initializing VGA graphics...\n");
+  write_string("Initializing VGA graphics...\r\n");
 
   /* Initialize VGA mode 13h */
   set_vga_mode13h();
-  write_string("init success!\n");
+  write_string("init success!\r\n");
 
-  /* Clear screen to black */
-  clear_screen(0);
-  write_string("cleared screen\n");
+  int block_side = 20;
+  int update_fr = 15;
+  int score = 0;
+  // Vector2 block_size = (Vector2){ block_side, block_side };
+  Vector2 block_size;
+  block_size.x = block_side;
+  block_size.y = block_side;
+  Vector2 blocks = (Vector2){ 20, 15 };
+  // Vector2 window = { blocks.x * block_side, blocks.y * block_side };
+  Vector2 food_pos = (Vector2){ -1, -1 };
+  Vector2 dir = (Vector2){ 1, 0 };
+  // Vector2 coming = dir;
+  Vector2 head = (Vector2){ 0, 0 };
+  Vector2 segms[0xFF];
+  segms[0] = head;
 
-  /* Draw some colorful graphics */
-  draw_rect(10, 10, 50, 30, 12); /* Red rectangle */
-  draw_rect(70, 10, 50, 30, 10); /* Green rectangle */
-  draw_rect(130, 10, 50, 30, 9); /* Blue rectangle */
+  // InitWindow(window.x, window.y, "snake game");
+  // SetExitKey(KEY_NULL);
+  // TODO: do some timer shenaniganza for this
+  // SetTargetFPS(60);
 
-  draw_line(10, 60, 100, 120, 15); /* White line */
-  draw_line(100, 60, 10, 120, 14); /* Yellow line */
+  write_string("before placing food!\r\n");
 
-  draw_circle(240, 100, 40, 13); /* Magenta circle */
-  draw_circle(240, 100, 30, 11); /* Cyan circle */
-  draw_circle(240, 100, 20, 14); /* Yellow circle */
+  place_food(&food_pos, blocks, segms, score);
 
-  write_string("some graphics were drawn\n");
+  write_string("starting main loop!\r\n");
+  bool paused = false;
+  int update = 0;
+  while (1) {
+    // updating and getting input
+    if (update > update_fr && !paused) {
+      update = 0;
+      head = (Vector2){ dir.x + head.x, dir.y + head.y };
+      if (out_of_bounds(head, blocks) || self_collision_check(segms, score)) {
+        // game_over(score);
+        score = 0;
+        head = (Vector2){ 0, 0 };
+        dir = (Vector2){ 1, 0 };
+        place_food(&food_pos, blocks, segms, score);
+      }
+      if ((head.x == food_pos.x) && (head.y == food_pos.y)) {
+        place_food(&food_pos, blocks, segms, score);
+        ++score;
+      }
+      update_snake(segms, head, score);
+      // coming = dir;
+    }
+    ++update;
+    // get_input(&dir, &coming, &paused);
+    // rendering
+    // BeginDrawing();
+    // ClearBackground(BLACK);
+    clear_screen(0x00);
+    draw_blocks(segms, score, block_size, food_pos);
+    // if (paused) {
+    //   DrawText("Paused", 10, 10, 100, RED);
+    // } else {
+    //   draw_score(score);
+    // }
+    // EndDrawing();
+  }
+
+  // CloseWindow();
+  // return EXIT_SUCCESS;
 
   /* Infinite loop */
   while (1) {

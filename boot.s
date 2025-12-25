@@ -23,7 +23,7 @@ header_end:
 .section .bss
 .align 16
 stack_bottom:
-    .skip 16384  /* 16 KiB stack */
+    .skip 65536
 stack_top:
 
 .section .text
